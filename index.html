@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Try the QA Advent pilot with three synthetic orders and a fixed test date.">
+    <meta name="theme-color" content="#f6f3eb">
+    <title>Returns desk | QA Advent</title>
+    <link rel="stylesheet" href="./src/ui/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-content">
+        <p class="wordmark">QA Advent</p>
+        <button id="reset" type="button" class="quiet" disabled>Reset demo</button>
+      </div>
+    </header>
+    <main class="container">
+      <div class="page-heading">
+        <div>
+          <h1>Returns desk</h1>
+          <p>Find an order, preview a refund and confirm a return.</p>
+        </div>
+        <p class="test-date">Test date <time id="demo-date"></time></p>
+      </div>
+      <noscript><p class="message">Enable JavaScript to look up synthetic orders and process returns.</p></noscript>
+
+      <div class="workspace">
+        <div class="order-column">
+          <section class="lookup" aria-labelledby="find-title">
+            <h2 id="find-title">Find an order</h2>
+            <form id="lookup-form" class="lookup-form">
+              <div class="lookup-field">
+                <label for="order-id">Order ID</label>
+                <input id="order-id" inputmode="text" autocomplete="off" spellcheck="false" placeholder="QA-1001" required disabled aria-describedby="lookup-message">
+              </div>
+              <button id="lookup-button" class="secondary" type="submit" disabled>Find order</button>
+            </form>
+            <p id="lookup-message" class="message" role="status" hidden></p>
+            <div class="fixtures">
+              <p id="fixtures-label" class="field-label">Sample orders</p>
+              <div id="fixture-buttons" class="fixture-buttons" role="group" aria-labelledby="fixtures-label"></div>
+            </div>
+          </section>
+          <section id="order" class="order" aria-labelledby="order-title" hidden>
+            <div class="order-heading">
+              <div>
+                <h2 id="order-title" tabindex="-1"></h2>
+                <p id="order-dates"><span>Delivered <time id="delivered-on"></time>.</span> <span>Return deadline <time id="return-deadline"></time></span></p>
+              </div>
+              <span id="window-status" class="window-status"></span>
+            </div>
+            <p id="return-message" class="message" hidden></p>
+            <fieldset id="items" class="item-list">
+              <legend class="sr-only">Choose a return item</legend>
+              <div class="item-head" aria-hidden="true"><span>Item</span><span>Available</span><span>Unit price</span></div>
+              <div id="item-options"></div>
+            </fieldset>
+            <div class="order-fee"><span>Order processing fee</span><span id="order-fee" class="money"></span></div>
+          </section>
+        </div>
+
+        <div class="return-column">
+          <section class="quote" aria-labelledby="quote-title">
+            <h2 id="quote-title">Refund estimate</h2>
+            <form id="return-form">
+              <div class="quote-field">
+                <label for="quantity">Quantity</label>
+                <select id="quantity" disabled><option value="">Select an item</option></select>
+              </div>
+              <dl class="quote-breakdown" aria-live="polite" aria-atomic="true">
+                <div><dt>Merchandise</dt><dd id="merchandise" class="money">Pending</dd></div>
+                <div><dt>Processing fee refund</dt><dd id="fee-refund" class="money">Pending</dd></div>
+                <div class="quote-total"><dt>Refund total</dt><dd id="refund" class="money">Pending</dd></div>
+              </dl>
+              <p class="fee-note">Demo rule: the order processing fee stays with the original order.</p>
+              <button id="confirm-return" type="submit" class="primary" disabled>Confirm return</button>
+            </form>
+            <p id="result" class="result" role="status" tabindex="-1"></p>
+          </section>
+
+          <section class="history" aria-labelledby="history-title">
+            <h2 id="history-title">Return history</h2>
+            <div id="history"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>

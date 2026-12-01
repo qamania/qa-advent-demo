@@ -1,0 +1,166 @@
+openapi: 3.1.0
+info:
+  title: QA Advent Returns API
+  version: 0.1.0
+  description: Local synthetic order returns. Amounts are integer euro cents. Return state is kept in memory per process.
+servers:
+  - url: http://127.0.0.1:3000
+security: []
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List the seeded orders and their current return state.
+      responses:
+        '200':
+          description: The fixed test date and the current order snapshots.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demoDate, orders]
+                properties:
+                  demoDate: { type: string, format: date, const: '2026-12-01' }
+                  orders:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      summary: Get the current return state of one order.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, example: QA-1001 }
+      responses:
+        '200':
+          description: An order snapshot, including its current return history.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /returns:
+    post:
+      operationId: confirmReturn
+      summary: Confirm a return for one order item.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReturnRequest' }
+            example: { orderId: QA-1001, itemId: MUG, quantity: 1 }
+      responses:
+        '201':
+          description: The recorded return. The processing fee refund is zero under the demo rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnRecord' }
+              example:
+                id: RET-0002
+                orderId: QA-1001
+                itemId: MUG
+                quantity: 1
+                currency: EUR
+                merchandiseCents: 2000
+                refundedProcessingFeeCents: 0
+                refundCents: 2000
+                returnedOn: '2026-12-01'
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: The return window has closed or the quantity is ineligible.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                expired:
+                  value: { error: { code: RETURN_WINDOW_CLOSED, message: The return window ended on 2026-11-24. } }
+                quantity:
+                  value: { error: { code: INVALID_QUANTITY, message: Only 2 remaining units are eligible. } }
+  /reset:
+    post:
+      operationId: resetDemo
+      summary: Restore the API's sample state and seeded return history.
+      responses:
+        '200':
+          description: The sample state was restored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demoDate]
+                properties:
+                  demoDate: { type: string, format: date, const: '2026-12-01' }
+components:
+  responses:
+    InvalidRequest:
+      description: Invalid order ID encoding, malformed JSON, body over 4 KiB, or missing or incorrectly typed fields.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: The order or line item does not exist.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Order:
+      type: object
+      required: [id, deliveredOn, processingFeeCents, returnDeadline, returnWindowOpen, items, returns]
+      properties:
+        id: { type: string, example: QA-1001 }
+        deliveredOn: { type: string, format: date }
+        processingFeeCents: { type: integer, minimum: 0 }
+        returnDeadline: { type: string, format: date }
+        returnWindowOpen: { type: boolean }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderItem' }
+        returns:
+          type: array
+          items: { $ref: '#/components/schemas/ReturnRecord' }
+    OrderItem:
+      type: object
+      required: [id, name, quantity, unitPriceCents, availableQuantity]
+      properties:
+        id: { type: string, example: MUG }
+        name: { type: string, example: Ceramic mug }
+        quantity: { type: integer, minimum: 1 }
+        unitPriceCents: { type: integer, minimum: 0 }
+        availableQuantity:
+          type: integer
+          minimum: 0
+          description: Purchased units minus confirmed returned units. Check returnWindowOpen separately.
+    ReturnRequest:
+      type: object
+      required: [orderId, itemId, quantity]
+      properties:
+        orderId: { type: string }
+        itemId: { type: string }
+        quantity: { type: integer, minimum: 1 }
+    ReturnRecord:
+      allOf:
+        - $ref: '#/components/schemas/ReturnRequest'
+        - type: object
+          required: [id, currency, merchandiseCents, refundedProcessingFeeCents, refundCents, returnedOn]
+          properties:
+            id: { type: string, example: RET-0002 }
+            currency: { type: string, const: EUR }
+            merchandiseCents: { type: integer, minimum: 0 }
+            refundedProcessingFeeCents: { type: integer, const: 0 }
+            refundCents: { type: integer, minimum: 0 }
+            returnedOn: { type: string, format: date }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, ORDER_NOT_FOUND, ITEM_NOT_FOUND, RETURN_WINDOW_CLOSED, INVALID_QUANTITY, ROUTE_NOT_FOUND, INTERNAL_ERROR]
+            message: { type: string }
