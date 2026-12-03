@@ -15,6 +15,10 @@ Open <http://127.0.0.1:5173/>. The app saves confirmed returns to browser storag
 
 To preview the production build at the GitHub Pages project path, run `npm run build` and `npm run preview`, then open <http://127.0.0.1:4173/qa-advent-demo/>.
 
+## Day 03 · duplicate return
+
+Append `?scenario=duplicate-return&order=QA-1001` to the Returns Desk URL. Select **Ceramic mug**, choose quantity 1 and double-click **Confirm return**. The training scenario keeps the button active for one second after the first click and processes both submissions. **Return history** shows two different return IDs for one mug at EUR 20.00 each. This scenario uses its own browser history. **Reset demo** clears it so you can repeat the exercise.
+
 ## Run the HTTP API
 
 ```sh

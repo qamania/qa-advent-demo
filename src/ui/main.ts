@@ -1,7 +1,10 @@
 import { currency, demoDate, isWithinReturnWindow, returnDeadline, returnWindowDays, ReturnError, ReturnsDesk } from '../domain/returns.ts';
 import type { Order, ReturnQuote } from '../domain/returns.ts';
 
-const storageKey = 'qa-advent-demo:returns:v1';
+const searchParams = new URLSearchParams(window.location.search);
+const duplicateReturnScenario = searchParams.get('scenario') === 'duplicate-return';
+const duplicateReturnDelayMs = 1000;
+const storageKey = duplicateReturnScenario ? 'qa-advent-demo:returns:v1:duplicate-return' : 'qa-advent-demo:returns:v1';
 const orderDescriptions: Record<string, string> = {
   'QA-1001': 'Two products',
   'QA-1002': 'Window closed',
@@ -52,6 +55,8 @@ let desk = loadDesk() ?? new ReturnsDesk();
 let selectedOrder: Order | undefined;
 let selectedItemId: string | undefined;
 let busy = false;
+const pendingConfirmations: ReturnQuote[] = [];
+let confirmationTimer: number | undefined;
 
 function displayResult(message: string): void {
   result.textContent = message;
@@ -176,6 +181,31 @@ function currentQuote(): ReturnQuote | undefined {
   }
 }
 
+function confirmReturn(quote: ReturnQuote): void {
+  try {
+    const record = desk.confirm(quote);
+    selectedItemId = undefined;
+    renderOrder();
+    displayResult(`Return ${record.id} confirmed. Refund: ${money(record.refundCents)}.${saveDesk()}`);
+  } catch (error) {
+    if (!(error instanceof ReturnError)) throw error;
+    selectedItemId = undefined;
+    renderOrder();
+    displayResult(error.message);
+  }
+}
+
+function queueTrainingConfirmation(quote: ReturnQuote): void {
+  pendingConfirmations.push(quote);
+  confirmationTimer ??= window.setTimeout(() => {
+    confirmationTimer = undefined;
+    const confirmations = pendingConfirmations.splice(0);
+    void changeDesk(() => {
+      for (const confirmation of confirmations) confirmReturn(confirmation);
+    });
+  }, duplicateReturnDelayMs);
+}
+
 function renderQuote(): void {
   const quote = currentQuote();
   element('merchandise').textContent = quote ? money(quote.merchandiseCents) : 'Pending';
@@ -228,25 +258,18 @@ quantityInput.addEventListener('change', renderQuote);
 
 element<HTMLFormElement>('return-form').addEventListener('submit', (event) => {
   event.preventDefault();
+  if (busy) return;
   const quote = currentQuote();
   if (!quote) return;
-  void changeDesk(() => {
-    try {
-      const record = desk.confirm(quote);
-      selectedItemId = undefined;
-      renderOrder();
-      displayResult(`Return ${record.id} confirmed. Refund: ${money(record.refundCents)}.${saveDesk()}`);
-    } catch (error) {
-      if (!(error instanceof ReturnError)) throw error;
-      selectedItemId = undefined;
-      renderOrder();
-      displayResult(error.message);
-    }
-  });
+  if (duplicateReturnScenario) queueTrainingConfirmation(quote);
+  else void changeDesk(() => confirmReturn(quote));
 });
 
 resetButton.addEventListener('click', () => {
   if (!window.confirm('Reset all orders and return history to the sample data?')) return;
+  window.clearTimeout(confirmationTimer);
+  confirmationTimer = undefined;
+  pendingConfirmations.length = 0;
   void changeDesk(() => {
     desk.reset();
     const storageNotice = saveDesk();
@@ -266,5 +289,5 @@ window.addEventListener('storage', (event) => {
 });
 
 for (const control of [orderInput, lookupButton, resetButton]) control.disabled = false;
-const initialOrder = new URLSearchParams(window.location.search).get('order');
-showOrder(initialOrder ?? 'QA-1001');
+element('training-scenario').hidden = !duplicateReturnScenario;
+showOrder(searchParams.get('order') ?? 'QA-1001');
