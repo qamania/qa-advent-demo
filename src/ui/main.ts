@@ -32,14 +32,14 @@ const history = element('history');
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 });
-const moneyFormat = new Intl.NumberFormat('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneyFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency });
 
 function date(value: string): string {
   return dateFormat.format(new Date(`${value}T00:00:00Z`));
 }
 
 function money(cents: number): string {
-  return `${currency} ${moneyFormat.format(cents / 100)}`;
+  return moneyFormat.format(cents / 100);
 }
 
 function loadDesk(): ReturnsDesk | undefined {
